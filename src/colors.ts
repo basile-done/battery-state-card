@@ -1,4 +1,4 @@
-import { log, safeGetConfigArrayOfObjects } from "./utils";
+import { log, parseRelativeTime, safeGetConfigArrayOfObjects } from "./utils";
 
 /**
  * Gets icon color
@@ -17,22 +17,60 @@ import { log, safeGetConfigArrayOfObjects } from "./utils";
         return defaultColor;
     }
 
-    const colorSteps = safeGetConfigArrayOfObjects(config.colors?.steps, "color");
+    const colorSteps = <INumericColorStep[]>safeGetConfigArrayOfObjects(config.colors?.steps, "color");
 
-    if (config.colors?.gradient) {
-        return getGradientColors(colorSteps, batteryLevel, config.colors?.non_percent_values);
+    return getColorFromSteps(config.colors?.steps || config.colors?.gradient ? colorSteps : defaultColorSteps, batteryLevel, 100, config.colors);
+}
+
+/**
+ * Gets color for the secondary info based on the age of the time shown in there
+ * @param colors Color settings, the same as for battery levels but step values are ages e.g. "5d"
+ * @param secondaryInfo Secondary info text, date has to be wrapped with RT tag
+ * @returns Color or undefined when the default one should be used
+ */
+export const getColorForSecondaryInfo = (colors: IColorSettings | undefined, secondaryInfo: string | null | undefined): string | undefined => {
+    const date = secondaryInfo?.match(/<rt>([^<]+)<\/rt>/)?.[1];
+    if (!colors || !date) {
+        return undefined;
     }
 
-    let thresholds: IColorSteps[] = defaultColorSteps;
-    if (config.colors?.steps) {
-        // making sure the value is always set
-        thresholds = colorSteps.map(s => {
-            s.value = s.value === undefined ? 100 : s.value;
-            return s;
+    const ageSteps = safeGetConfigArrayOfObjects(colors.steps, "color")
+        .map(s => ({ ...s, value: s.value === undefined ? undefined : parseRelativeTime(String(s.value)) ?? NaN }))
+        .filter(s => {
+            const isValid = s.value === undefined || !isNaN(s.value);
+            !isValid && log("Invalid age in secondary_info_colors, expected e.g. '12h' or '5d'");
+            return isValid;
         });
+
+    const color = getColorFromSteps(ageSteps, Date.now() - Date.parse(date), Infinity, colors);
+
+    // secondary info has its own default color, inheriting would replace it with the color of the name
+    return color === defaultColor ? undefined : color;
+}
+
+/**
+ * Color step with numeric value
+ */
+interface INumericColorStep extends IColorSteps {
+    value?: number;
+}
+
+/**
+ * Gets color for the given value
+ * @param steps Color steps
+ * @param value Value (e.g. battery level or age)
+ * @param defaultStepValue Value for the steps which don't have it
+ * @param settings Color settings
+ */
+const getColorFromSteps = (steps: INumericColorStep[], value: number, defaultStepValue: number, settings?: IColorSettings): string => {
+    if (settings?.gradient) {
+        return getGradientColors(steps, value, settings.non_percent_values);
     }
 
-    return thresholds.find(th => batteryLevel <= th.value!)?.color || lastObject(thresholds).color || defaultColor;
+    // making sure the value is always set
+    const thresholds = steps.map(s => ({ ...s, value: s.value === undefined ? defaultStepValue : s.value }));
+
+    return thresholds.find(th => value <= th.value)?.color || lastObject(thresholds)?.color || defaultColor;
 }
 
 /**
@@ -41,7 +79,7 @@ import { log, safeGetConfigArrayOfObjects } from "./utils";
  * @param level Battery level
  * @returns Hex HTML color
  */
-const getGradientColors = (config: IColorSteps[], level: number, nonPercentValues?: boolean): string => {
+const getGradientColors = (config: INumericColorStep[], level: number, nonPercentValues?: boolean): string => {
 
     let colorList = config.map(s => s.color);
     if (!isColorGradientValid(colorList)) {
@@ -94,7 +132,7 @@ const defaultColor = "inherit";
 /**
  * Default step values
  */
-const defaultColorSteps: IColorSteps[] = [{ value: 20, color: "var(--label-badge-red)" }, { value: 55, color: "var(--label-badge-yellow)" }, { value: 100, color: "var(--label-badge-green)" }];
+const defaultColorSteps: INumericColorStep[] = [{ value: 20, color: "var(--label-badge-red)" }, { value: 55, color: "var(--label-badge-yellow)" }, { value: 100, color: "var(--label-badge-green)" }];
 
 /**
  * HTML color pattern
@@ -180,7 +218,7 @@ const getColorInterpolationForPercentage = function (colors: string[], pct: numb
  * @param value Value to convert
  * @returns Percentage
  */
-const convertToPercentage = (colorSteps: IColorSteps[], value: number) => {
+const convertToPercentage = (colorSteps: INumericColorStep[], value: number) => {
     const values = colorSteps.map((s, i) => s.value === undefined ? i : s.value).sort((a, b) => a - b);
 
     const range = values[values.length - 1] - values[0];

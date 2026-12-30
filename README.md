@@ -127,6 +127,7 @@ These options can be specified both per-entity and at the top level (affecting a
 | state_map | list([Convert](#convert))|  | v1.1.0 | Collection of value mappings. It is useful if your sensor doesn't produce numeric values. ([example](#non-numeric-state-values))
 | charging_state | [ChargingState](#charging-state-object) |  | v1.1.0 | Configuration for charging indication. ([example](#charging-state-indicators))
 | secondary_info | [KString](#keyword-string-kstring) |  | v3.0.0 | Secondary info text. It can be a custom text with keywords (dynamic values) ([example](#secondary-info))
+| secondary_info_colors | [ColorSettings](#color-settings) |  | vNext | Colors for the secondary info based on the age of the time shown there. The same as `colors` but step values are ages, e.g. `30m`, `12h`, `5d`, `2w` ([example](#secondary-info))
 | round | number |  | v2.1.0 | Rounds the value to number of fractional digits
 | unit | string | `"%"` | v2.1.0 | Override for unit displayed next to the state/level value ([example](#other-use-cases))
 | value_override | [KString](#keyword-string-kstring) |  | v3.0.0 | Allows to override the battery level value. The processed override can be converted with `state_map`. The `multiplier` and `round` settings are ignored
@@ -986,6 +987,23 @@ entities:
   - entity: "sensor.jacks_motorola"
     name: "Jack's phone"
     secondary_info: "Motorola" # Static text
+```
+
+Color of the text can depend on how old the time shown there is. Steps work the same way as for the [battery levels](#custom-colors): you can add as many as you need (from the shortest to the longest age), the last color is used for everything older, `inherit` keeps the default text color and `gradient: true` gives a smooth transition (hex colors, age in every step).
+
+```yaml
+type: "custom:battery-state-card"
+secondary_info: "{last_updated}"
+secondary_info_colors:
+  steps:
+    - value: 5d
+      color: inherit
+    - value: 10d
+      color: orange
+    - color: red # everything older
+entities:
+  - sensor.bedroom_motion_battery_level
+  - sensor.bathroom_motion_battery_level
 ```
 
 ### Tap actions
