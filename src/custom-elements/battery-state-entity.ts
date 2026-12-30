@@ -139,7 +139,7 @@ export class BatteryStateEntity extends LovelaceCard<IBatteryEntityConfig> {
         this.name = getName(this.config, this.accessor);
         this.secondaryInfo = getSecondaryInfo(this.config, this.accessor);
         this.icon = getIcon(this.config, level, isCharging, this.accessor);
-        this.iconColor = getColorForBatteryLevel(this.config, level, isCharging);
+        this.iconColor = getColorForBatteryLevel(this.config, level, isCharging, this.accessor.state.state);
         this.dynamicStyles = this.config.style || "";
     }
 

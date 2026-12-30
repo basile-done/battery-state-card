@@ -5,9 +5,9 @@ declare module "*.css";
  */
  interface IColorSteps {
     /**
-     * Value/threshold below which color should be applied
+     * Value/threshold below which color should be applied, or entity state (e.g. "unavailable")
      */
-    value?: number;
+    value?: number | string;
 
     /**
      * Color to be applied when value is below the threshold

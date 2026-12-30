@@ -1,30 +1,39 @@
-import { log, safeGetConfigArrayOfObjects } from "./utils";
+import { isNumber, log, safeGetConfigArrayOfObjects } from "./utils";
 
 /**
  * Gets icon color
  * @param config Entity config
  * @param batteryLevel Battery level/state
  * @param isCharging Whether battery is in charging mode
+ * @param entityState Current state of the entity
  * @returns Icon color
  */
- export const getColorForBatteryLevel = (config: IBatteryEntityConfig, batteryLevel: number | undefined, isCharging: boolean): string => {
+ export const getColorForBatteryLevel = (config: IBatteryEntityConfig, batteryLevel: number | undefined, isCharging: boolean, entityState?: string): string => {
 
     if (isCharging && config.charging_state?.color) {
         return config.charging_state.color;
+    }
+
+    const allSteps = safeGetConfigArrayOfObjects(config.colors?.steps, "color");
+
+    const stateColor = entityState !== undefined && allSteps.find(s => isStateStep(s) && s.value === entityState)?.color;
+    if (stateColor) {
+        return stateColor;
     }
 
     if (batteryLevel === undefined || isNaN(batteryLevel)) {
         return defaultColor;
     }
 
-    const colorSteps = safeGetConfigArrayOfObjects(config.colors?.steps, "color");
+    const colorSteps = allSteps.filter(isLevelStep);
 
     if (config.colors?.gradient) {
         return getGradientColors(colorSteps, batteryLevel, config.colors?.non_percent_values);
     }
 
-    let thresholds: IColorSteps[] = defaultColorSteps;
-    if (config.colors?.steps) {
+    let thresholds: ILevelColorStep[] = defaultColorSteps;
+    // default steps are used as well when there are only colors for states
+    if (config.colors?.steps && (colorSteps.length > 0 || allSteps.length == 0)) {
         // making sure the value is always set
         thresholds = colorSteps.map(s => {
             s.value = s.value === undefined ? 100 : s.value;
@@ -36,12 +45,26 @@ import { log, safeGetConfigArrayOfObjects } from "./utils";
 }
 
 /**
+ * Step with a battery level (or without any value)
+ */
+interface ILevelColorStep extends IColorSteps {
+    value?: number;
+}
+
+/**
+ * Whether it is a color for the given state (e.g. "unavailable") and not for the battery level
+ */
+const isStateStep = (step: IColorSteps): boolean => typeof step.value === "string" && !isNumber(step.value);
+
+const isLevelStep = (step: IColorSteps): step is ILevelColorStep => !isStateStep(step);
+
+/**
  * Gets color for given battery level (smooth transition between step colors)
  * @param config Color steps
  * @param level Battery level
  * @returns Hex HTML color
  */
-const getGradientColors = (config: IColorSteps[], level: number, nonPercentValues?: boolean): string => {
+const getGradientColors = (config: ILevelColorStep[], level: number, nonPercentValues?: boolean): string => {
 
     let colorList = config.map(s => s.color);
     if (!isColorGradientValid(colorList)) {
@@ -94,7 +117,7 @@ const defaultColor = "inherit";
 /**
  * Default step values
  */
-const defaultColorSteps: IColorSteps[] = [{ value: 20, color: "var(--label-badge-red)" }, { value: 55, color: "var(--label-badge-yellow)" }, { value: 100, color: "var(--label-badge-green)" }];
+const defaultColorSteps: ILevelColorStep[] = [{ value: 20, color: "var(--label-badge-red)" }, { value: 55, color: "var(--label-badge-yellow)" }, { value: 100, color: "var(--label-badge-green)" }];
 
 /**
  * HTML color pattern
@@ -180,7 +203,7 @@ const getColorInterpolationForPercentage = function (colors: string[], pct: numb
  * @param value Value to convert
  * @returns Percentage
  */
-const convertToPercentage = (colorSteps: IColorSteps[], value: number) => {
+const convertToPercentage = (colorSteps: ILevelColorStep[], value: number) => {
     const values = colorSteps.map((s, i) => s.value === undefined ? i : s.value).sort((a, b) => a - b);
 
     const range = values[values.length - 1] - values[0];

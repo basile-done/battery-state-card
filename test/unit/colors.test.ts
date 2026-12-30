@@ -280,4 +280,32 @@ describe("Colors", () => {
 
         expect(result).toBe("red");
     })
+
+    test.each([
+        ["unavailable", undefined, "blue"],
+        ["unknown", undefined, "inherit"],
+        ["15", 15, "red"],
+        ["80", 80, "green"],
+    ])("color for state (%s)", (state: string, batteryLevel: number | undefined, expectedColor: string) => {
+        const colors: IColorSettings = { steps: [{ value: "unavailable", color: "blue" }, { value: 20, color: "red" }, { value: 100, color: "green" }] };
+
+        expect(getColorForBatteryLevel({ entity: "", colors }, batteryLevel, false, state)).toBe(expectedColor);
+    })
+
+    test("only state colors, default steps for levels", () => {
+        const colors: IColorSettings = { steps: [{ value: "unavailable", color: "blue" }] };
+
+        expect(getColorForBatteryLevel({ entity: "", colors }, 10, false, "10")).toBe("var(--label-badge-red)");
+    })
+
+    test("state color together with gradient", () => {
+        const colors: IColorSettings = { steps: [{ value: "unavailable", color: "blue" }, "#ff0000", "#00ff00"], gradient: true };
+
+        expect(getColorForBatteryLevel({ entity: "", colors }, undefined, false, "unavailable")).toBe("blue");
+        expect(getColorForBatteryLevel({ entity: "", colors }, 100, false, "100")).toBe("#00ff00");
+    })
+
+    test("empty steps still disable colors", () => {
+        expect(getColorForBatteryLevel({ entity: "", colors: { steps: [] } }, 10, false, "10")).toBe("inherit");
+    })
 })

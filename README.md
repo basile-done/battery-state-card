@@ -227,7 +227,7 @@ Note: enabling `gradient` requires at least two colors/steps and all provided co
 
 | Name | Type | Default | Since | Description |
 |:-----|:-----|:-----|:-----|:-----|
-| value | number | **(required)** | v0.9.0 | Threshold value
+| value | number \| string | **(required)** | v0.9.0 | Threshold value. Since vNext it can also be an entity state, e.g. `unavailable` ([example](#colors-for-states))
 | color | string | `inherit` | v0.9.0 | CSS color which will be used for levels below or equal the value field. If not specified the default one is used (default icon/text color for current HA theme)
 
 #### Default colors
@@ -641,6 +641,28 @@ entities:
     name: "Bedroom Aqara switch"
   - entity: "sensor.bedroomtemp_battery_level"
     name: "Bedroom temp. sensor"
+```
+
+#### Colors for states
+
+Steps can have an entity state (as seen in HA developer tools) instead of the level. Level steps, or the default ones, are used for the rest.
+
+```yaml
+type: "custom:battery-state-card"
+title: "Color for unavailable batteries"
+colors:
+  steps:
+    - value: unavailable
+      color: "var(--state-unavailable-color)"
+    - value: unknown
+      color: "#7e57c2"
+    - value: 20
+      color: "red"
+    - value: 100
+      color: "green"
+entities:
+  - sensor.bedroom_motion_battery_level
+  - sensor.bathroom_motion_battery_level
 ```
 
 #### Disabling colors
